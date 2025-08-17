@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conway's Game of Life</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #0c0c0c 0%, #1a1a1a 50%, #0c0c0c 100%);
+            color: #ffffff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .title {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(45deg, #00d4ff, #ff00f7, #00ff88);
+            background-size: 200% 200%;
+            animation: gradientShift 4s ease-in-out infinite;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+        }
+
+        @keyframes gradientShift {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+
+        .subtitle {
+            font-size: 1rem;
+            color: #888;
+            margin-bottom: 20px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #2d2d2d, #404040);
+            border: 1px solid #555;
+            color: #fff;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn:hover {
+            background: linear-gradient(135deg, #404040, #505050);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .btn.active {
+            background: linear-gradient(135deg, #00d4ff, #0099cc);
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.3);
+        }
+
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .speed-slider {
+            width: 120px;
+            height: 4px;
+            border-radius: 2px;
+            background: #333;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .speed-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #00d4ff, #0099cc);
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+        }
+
+        .game-area {
+            display: flex;
+            gap: 30px;
+            align-items: flex-start;
+        }
+
+        .canvas-container {
+            position: relative;
+            border: 2px solid #333;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 
+                0 0 30px rgba(0, 0, 0, 0.5),
+                inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+            background: #000;
+            max-width: 90vw;
+            max-height: 70vh;
+        }
+
+        #gameCanvas {
+            display: block;
+            cursor: crosshair;
+            transition: all 0.3s ease;
+            width: 100%;
+            height: 100%;
+            max-width: 800px;
+            max-height: 800px;
+        }
+
+        #gameCanvas:hover {
+            filter: brightness(1.1);
+        }
+
+        .stats {
+            display: flex;
+            gap: 30px;
+            margin-top: 15px;
+            font-size: 14px;
+            color: #888;
+            justify-content: center;
+        }
+
+        .stat {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .stat-value {
+            font-size: 18px;
+            font-weight: 700;
+            color: #00d4ff;
+        }
+
+        .generation-counter {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #00d4ff;
+            backdrop-filter: blur(10px);
+        }
+
+        .patterns {
+            background: rgba(30, 30, 30, 0.8);
+            border-radius: 12px;
+            padding: 20px;
+            min-width: 200px;
+            backdrop-filter: blur(10px);
+            border: 1px solid #444;
+        }
+
+        .patterns h3 {
+            color: #ccc;
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+            text-align: center;
+        }
+
+        .pattern-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .pattern-item {
+            background: linear-gradient(135deg, #1a1a1a, #2d2d2d);
+            border: 2px solid #444;
+            border-radius: 8px;
+            padding: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+
+        .pattern-item:hover {
+            border-color: #00d4ff;
+            box-shadow: 0 0 15px rgba(0, 212, 255, 0.3);
+            transform: scale(1.02);
+        }
+
+        .pattern-item.selected {
+            border-color: #00ff88;
+            background: linear-gradient(135deg, #004422, #006644);
+            box-shadow: 0 0 20px rgba(0, 255, 136, 0.4);
+        }
+
+        .pattern-name {
+            font-size: 12px;
+            color: #ccc;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .pattern-preview {
+            margin: 0 auto;
+            border: 1px solid #333;
+            background: #000;
+        }
+
+        .placement-indicator {
+            position: absolute;
+            border: 2px solid #00ff88;
+            background: rgba(0, 255, 136, 0.2);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+            border-radius: 4px;
+        }
+
+        .placement-indicator.active {
+            opacity: 1;
+        }
+
+        @media (max-width: 1200px) {
+            .game-area {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .patterns {
+                min-width: auto;
+            }
+            
+            .pattern-list {
+                flex-direction: row;
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+            
+            .pattern-item {
+                flex: 0 0 auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1 class="title">Conway's Game of Life</h1>
+        <p class="subtitle">Click cells to toggle • Click a pattern, then click the grid to place it</p>
+    </div>
+
+    <div class="controls">
+        <button id="playBtn" class="btn active">▶ Play</button>
+        <button id="pauseBtn" class="btn">⏸ Pause</button>
+        <button id="stepBtn" class="btn">⏭ Step</button>
+        <button id="clearBtn" class="btn">🗑 Clear</button>
+        <button id="randomBtn" class="btn">🎲 Random</button>
+        
+        <div class="speed-control">
+            <span>Speed:</span>
+            <input type="range" id="speedSlider" class="speed-slider" min="1" max="20" value="8">
+            <span id="speedValue">8</span>
+        </div>
+    </div>
+
+    <div class="game-area">
+        <div class="canvas-container">
+            <canvas id="gameCanvas" width="800" height="800"></canvas>
+            <div class="generation-counter">Generation: <span id="generationCount">0</span></div>
+        </div>
+
+        <div class="patterns">
+            <h3>Click to Select Pattern</h3>
+            <div class="pattern-list" id="patternList">
+                <!-- Patterns will be generated here -->
+            </div>
+        </div>
+    </div>
+
+    <div class="stats">
+        <div class="stat">
+            <div class="stat-value" id="aliveCells">0</div>
+            <div>Living Cells</div>
+        </div>
+        <div class="stat">
+            <div class="stat-value" id="totalCells">10000</div>
+            <div>Total Cells</div>
+        </div>
+        <div class="stat">
+            <div class="stat-value" id="density">0.0%</div>
+            <div>Density</div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const GRID_SIZE = 80; // Reduced for bigger cells
+        let CELL_SIZE = 10; // Will be updated based on canvas size
+
+        let grid = Array(GRID_SIZE).fill().map(() => Array(GRID_SIZE).fill(false));
+        let isPlaying = false;
+        let generation = 0;
+        let speed = 8;
+        let gameInterval;
+        let selectedPattern = null;
+
+        // Responsive canvas sizing
+        function resizeCanvas() {
+            const container = document.querySelector('.canvas-container');
+            const maxWidth = Math.min(800, window.innerWidth * 0.9);
+            const maxHeight = Math.min(800, window.innerHeight * 0.7);
+            const size = Math.min(maxWidth, maxHeight);
+            
+            canvas.width = size;
+            canvas.height = size;
+            CELL_SIZE = size / GRID_SIZE;
+            
+            draw();
+            updateStats();
+        }
+
+        // Initial resize and event listener
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('load', resizeCanvas);
+
+        // Pattern definitions
+        const patterns = {
+            'Glider': [
+                [0, 1, 0],
+                [0, 0, 1],
+                [1, 1, 1]
+            ],
+            'Blinker': [
+                [1, 1, 1]
+            ],
+            'Toad': [
+                [0, 1, 1, 1],
+                [1, 1, 1, 0]
+            ],
+            'Beacon': [
+                [1, 1, 0, 0],
+                [1, 1, 0, 0],
+                [0, 0, 1, 1],
+                [0, 0, 1, 1]
+            ],
+            'Pulsar': [
+                [0,0,1,1,1,0,0,0,1,1,1,0,0],
+                [0,0,0,0,0,0,0,0,0,0,0,0,0],
+                [1,0,0,0,0,1,0,1,0,0,0,0,1],
+                [1,0,0,0,0,1,0,1,0,0,0,0,1],
+                [1,0,0,0,0,1,0,1,0,0,0,0,1],
+                [0,0,1,1,1,0,0,0,1,1,1,0,0],
+                [0,0,0,0,0,0,0,0,0,0,0,0,0],
+                [0,0,1,1,1,0,0,0,1,1,1,0,0],
+                [1,0,0,0,0,1,0,1,0,0,0,0,1],
+                [1,0,0,0,0,1,0,1,0,0,0,0,1],
+                [1,0,0,0,0,1,0,1,0,0,0,0,1],
+                [0,0,0,0,0,0,0,0,0,0,0,0,0],
+                [0,0,1,1,1,0,0,0,1,1,1,0,0]
+            ],
+            'Block': [
+                [1, 1],
+                [1, 1]
+            ]
+        };
+
+        // Event listeners
+        document.getElementById('playBtn').addEventListener('click', play);
+        document.getElementById('pauseBtn').addEventListener('click', pause);
+        document.getElementById('stepBtn').addEventListener('click', step);
+        document.getElementById('clearBtn').addEventListener('click', clear);
+        document.getElementById('randomBtn').addEventListener('click', randomize);
+        
+        const speedSlider = document.getElementById('speedSlider');
+        const speedValue = document.getElementById('speedValue');
+        
+        speedSlider.addEventListener('input', (e) => {
+            speed = parseInt(e.target.value);
+            speedValue.textContent = speed;
+            if (isPlaying) {
+                clearInterval(gameInterval);
+                gameInterval = setInterval(step, 1100 - speed * 50);
+            }
+        });
+
+        canvas.addEventListener('click', handleCanvasClick);
+        canvas.addEventListener('mousemove', handleCanvasMouseMove);
+
+        let isMouseDown = false;
+        let isDrawing = false;
+        canvas.addEventListener('mousedown', (e) => {
+            if (!selectedPattern) {
+                isMouseDown = true;
+                isDrawing = true;
+                handleCanvasClick(e);
+            }
+        });
+        canvas.addEventListener('mouseup', () => {
+            isMouseDown = false;
+            isDrawing = false;
+        });
+
+        function handleCanvasClick(e) {
+            const rect = canvas.getBoundingClientRect();
+            const x = Math.floor((e.clientX - rect.left) / CELL_SIZE);
+            const y = Math.floor((e.clientY - rect.top) / CELL_SIZE);
+            
+            if (x >= 0 && x < GRID_SIZE && y >= 0 && y < GRID_SIZE) {
+                if (selectedPattern) {
+                    // Place the selected pattern
+                    addPatternAt(patterns[selectedPattern], x, y);
+                    // Deselect the pattern after placing
+                    clearPatternSelection();
+                } else {
+                    // Toggle individual cell
+                    grid[y][x] = !grid[y][x];
+                    draw();
+                    updateStats();
+                }
+            }
+        }
+
+        function handleCanvasMouseMove(e) {
+            if (isDrawing && isMouseDown) {
+                // Continue drawing individual cells
+                handleCanvasClick(e);
+            }
+        }
+
+        function createPatternPreviews() {
+            const patternList = document.getElementById('patternList');
+            
+            Object.entries(patterns).forEach(([name, pattern]) => {
+                const patternItem = document.createElement('div');
+                patternItem.className = 'pattern-item';
+                patternItem.dataset.pattern = name;
+                
+                const patternName = document.createElement('div');
+                patternName.className = 'pattern-name';
+                patternName.textContent = name;
+                
+                const previewCanvas = document.createElement('canvas');
+                previewCanvas.className = 'pattern-preview';
+                
+                const previewSize = Math.min(80, Math.max(pattern[0].length * 8, pattern.length * 8));
+                previewCanvas.width = previewSize;
+                previewCanvas.height = previewSize;
+                
+                drawPatternPreview(previewCanvas, pattern);
+                
+                patternItem.appendChild(patternName);
+                patternItem.appendChild(previewCanvas);
+                patternList.appendChild(patternItem);
+                
+                // Add click event listener
+                patternItem.addEventListener('click', () => selectPattern(name, patternItem));
+            });
+        }
+
+        function selectPattern(patternName, patternElement) {
+            // Clear previous selection
+            clearPatternSelection();
+            
+            // Select new pattern
+            selectedPattern = patternName;
+            patternElement.classList.add('selected');
+            
+            // Change canvas cursor
+            canvas.style.cursor = 'crosshair';
+        }
+
+        function clearPatternSelection() {
+            selectedPattern = null;
+            document.querySelectorAll('.pattern-item').forEach(item => {
+                item.classList.remove('selected');
+            });
+            canvas.style.cursor = 'crosshair';
+        }
+
+        function drawPatternPreview(canvas, pattern) {
+            const ctx = canvas.getContext('2d');
+            const cellSize = Math.min(canvas.width / pattern[0].length, canvas.height / pattern.length);
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Center the pattern
+            const offsetX = (canvas.width - pattern[0].length * cellSize) / 2;
+            const offsetY = (canvas.height - pattern.length * cellSize) / 2;
+            
+            for (let y = 0; y < pattern.length; y++) {
+                for (let x = 0; x < pattern[y].length; x++) {
+                    if (pattern[y][x]) {
+                        ctx.fillStyle = '#00d4ff';
+                        ctx.fillRect(
+                            offsetX + x * cellSize + 1,
+                            offsetY + y * cellSize + 1,
+                            cellSize - 2,
+                            cellSize - 2
+                        );
+                    }
+                }
+            }
+        }
+
+        function handleDragStart(e) {
+            draggedPattern = e.target.closest('.pattern-item').dataset.pattern;
+            e.target.closest('.pattern-item').classList.add('dragging');
+            
+            // Set a custom drag image
+            const dragImage = e.target.closest('.pattern-item').cloneNode(true);
+            dragImage.style.transform = 'rotate(5deg)';
+            document.body.appendChild(dragImage);
+            e.dataTransfer.setDragImage(dragImage, 50, 30);
+            setTimeout(() => document.body.removeChild(dragImage), 0);
+        }
+
+        function handleDragEnd(e) {
+            e.target.closest('.pattern-item').classList.remove('dragging');
+            document.getElementById('dropIndicator').classList.remove('active');
+        }
+
+        function play() {
+            if (!isPlaying) {
+                isPlaying = true;
+                gameInterval = setInterval(step, 1100 - speed * 50);
+                updateButtonStates();
+            }
+        }
+
+        function pause() {
+            isPlaying = false;
+            clearInterval(gameInterval);
+            updateButtonStates();
+        }
+
+        function step() {
+            const newGrid = Array(GRID_SIZE).fill().map(() => Array(GRID_SIZE).fill(false));
+            
+            for (let y = 0; y < GRID_SIZE; y++) {
+                for (let x = 0; x < GRID_SIZE; x++) {
+                    const neighbors = countNeighbors(x, y);
+                    
+                    if (grid[y][x]) {
+                        newGrid[y][x] = neighbors === 2 || neighbors === 3;
+                    } else {
+                        newGrid[y][x] = neighbors === 3;
+                    }
+                }
+            }
+            
+            grid = newGrid;
+            generation++;
+            document.getElementById('generationCount').textContent = generation;
+            draw();
+            updateStats();
+        }
+
+        function countNeighbors(x, y) {
+            let count = 0;
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                    if (dx === 0 && dy === 0) continue;
+                    
+                    const nx = x + dx;
+                    const ny = y + dy;
+                    
+                    // Check if neighbor is within bounds (no wrapping)
+                    if (nx >= 0 && nx < GRID_SIZE && ny >= 0 && ny < GRID_SIZE) {
+                        if (grid[ny][nx]) count++;
+                    }
+                }
+            }
+            return count;
+        }
+
+        function clear() {
+            pause();
+            clearPatternSelection();
+            grid = Array(GRID_SIZE).fill().map(() => Array(GRID_SIZE).fill(false));
+            generation = 0;
+            document.getElementById('generationCount').textContent = generation;
+            draw();
+            updateStats();
+        }
+
+        function randomize() {
+            pause();
+            clearPatternSelection();
+            for (let y = 0; y < GRID_SIZE; y++) {
+                for (let x = 0; x < GRID_SIZE; x++) {
+                    grid[y][x] = Math.random() < 0.15;
+                }
+            }
+            generation = 0;
+            document.getElementById('generationCount').textContent = generation;
+            draw();
+            updateStats();
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw grid lines (lighter now that cells are bigger)
+            ctx.strokeStyle = '#222';
+            ctx.lineWidth = 0.5;
+            
+            for (let i = 0; i <= GRID_SIZE; i++) {
+                const pos = i * CELL_SIZE;
+                ctx.beginPath();
+                ctx.moveTo(pos, 0);
+                ctx.lineTo(pos, canvas.height);
+                ctx.stroke();
+                
+                ctx.beginPath();
+                ctx.moveTo(0, pos);
+                ctx.lineTo(canvas.width, pos);
+                ctx.stroke();
+            }
+            
+            // Draw live cells with gradient effect
+            for (let y = 0; y < GRID_SIZE; y++) {
+                for (let x = 0; x < GRID_SIZE; x++) {
+                    if (grid[y][x]) {
+                        const centerX = x * CELL_SIZE + CELL_SIZE / 2;
+                        const centerY = y * CELL_SIZE + CELL_SIZE / 2;
+                        
+                        const gradient = ctx.createRadialGradient(
+                            centerX, centerY, 0,
+                            centerX, centerY, CELL_SIZE / 2
+                        );
+                        gradient.addColorStop(0, '#00f7ff');
+                        gradient.addColorStop(0.7, '#0099cc');
+                        gradient.addColorStop(1, '#004455');
+                        
+                        ctx.fillStyle = gradient;
+                        ctx.fillRect(
+                            x * CELL_SIZE + 1,
+                            y * CELL_SIZE + 1,
+                            CELL_SIZE - 2,
+                            CELL_SIZE - 2
+                        );
+                        
+                        // Add glow effect
+                        ctx.shadowColor = '#00d4ff';
+                        ctx.shadowBlur = 2;
+                        ctx.fillRect(
+                            x * CELL_SIZE + 1,
+                            y * CELL_SIZE + 1,
+                            CELL_SIZE - 2,
+                            CELL_SIZE - 2
+                        );
+                        ctx.shadowBlur = 0;
+                    }
+                }
+            }
+        }
+
+        function updateStats() {
+            let aliveCells = 0;
+            for (let y = 0; y < GRID_SIZE; y++) {
+                for (let x = 0; x < GRID_SIZE; x++) {
+                    if (grid[y][x]) aliveCells++;
+                }
+            }
+            
+            document.getElementById('aliveCells').textContent = aliveCells;
+            document.getElementById('totalCells').textContent = GRID_SIZE * GRID_SIZE;
+            document.getElementById('density').textContent = ((aliveCells / (GRID_SIZE * GRID_SIZE)) * 100).toFixed(1) + '%';
+        }
+
+        function updateButtonStates() {
+            document.getElementById('playBtn').classList.toggle('active', isPlaying);
+            document.getElementById('pauseBtn').classList.toggle('active', !isPlaying);
+        }
+
+        function addPatternAt(pattern, startX, startY) {
+            for (let y = 0; y < pattern.length; y++) {
+                for (let x = 0; x < pattern[y].length; x++) {
+                    if (pattern[y][x] && 
+                        startX + x >= 0 && startX + x < GRID_SIZE && 
+                        startY + y >= 0 && startY + y < GRID_SIZE) {
+                        grid[startY + y][startX + x] = true;
+                    }
+                }
+            }
+            draw();
+            updateStats();
+        }
+
+        // Initialize
+        createPatternPreviews();
+        resizeCanvas(); // This will call draw() and updateStats()
+        updateButtonStates();
+    </script>
+</body>
+</html>
